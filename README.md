@@ -3,29 +3,37 @@ Setup Instructions
 
 Follow these steps to install dependencies and run tests.
 
-1. Clone the repository
+1 Clone the repository
+```bash
 git clone https://github.com/vanoleksii/todotest
-cd <project-folder>
-2. Open the project in VS Code
+```
 
-3. Install dependencies
+2 Open the project in VS Code
+
+3 Install dependencies in todotest folder
 
 Initialize the project and install Playwright test runner:
-
+```bash
 npm init -y
+```
 
 Creates a package.json file with default settings.
 
+```bash
 npm i -D @playwright/test
+```
 
 Installs Playwright Test framework as a development dependency.
-
+```bash
 npx playwright install
+```
 
 Downloads required browser binaries (Chromium, Firefox, WebKit).
 
-4. Run tests
+4 Run tests
+```bash
 npx playwright test
+```
 
 Runs all tests in the project.
 

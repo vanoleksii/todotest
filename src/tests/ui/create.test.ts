@@ -36,12 +36,12 @@ test.describe('Create task (UI)', () => {
 
         const payload = JSON.parse(request.postData() || '{}');
 
-        /*expect(payload).toEqual({
+        expect(payload).toEqual({
             title: taskData.create.title,
             description: taskData.create.description,
             priority: 'High',
             status: 'Backlog',
-        });*/
+        });
 
         expect(response.status()).toBe(201);
 

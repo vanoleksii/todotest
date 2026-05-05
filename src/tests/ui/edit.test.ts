@@ -12,7 +12,7 @@ test.beforeEach(async ({ request }) => {
 
 test.afterEach(async ({ request }) => {
     if (taskId) {
-        //await deleteTask(request, taskId);
+        await deleteTask(request, taskId);
     }
 })
 
