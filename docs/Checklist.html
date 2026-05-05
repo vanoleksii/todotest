@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Чеклист тестування — Kanban TODO App</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:#0e0f14; --surface:#16181f; --surface2:#1e2029; --border:#2a2d3a;
+    --accent:#4f9cf9; --green:#22c55e; --yellow:#f59e0b; --red:#ef4444;
+    --orange:#f97316; --text:#e2e6f0; --text-muted:#6b7280; --text-dim:#9ca3af;
+    --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;
+    line-height:1.6;padding:32px 24px;max-width:1040px;margin:0 auto;}
+
+  /* HEADER */
+  .header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;
+    margin-bottom:32px;padding-bottom:24px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+  .header-left h1{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--accent);
+    letter-spacing:-0.5px;margin-bottom:4px;}
+  .header-left .subtitle{color:var(--text-muted);font-size:13px;font-family:var(--mono);}
+  .stats-bar{display:flex;gap:10px;flex-wrap:wrap;}
+  .stat-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:10px 14px;text-align:center;min-width:72px;}
+  .stat-box .val{font-family:var(--mono);font-size:20px;font-weight:600;color:var(--accent);}
+  .stat-box .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.8px;
+    color:var(--text-muted);margin-top:2px;}
+
+  /* CONTROLS */
+  .controls-wrap{display:flex;flex-direction:column;gap:8px;margin-bottom:24px;}
+  .controls-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;}
+  .fl{font-family:var(--mono);font-size:10px;color:var(--text-muted);text-transform:uppercase;
+    letter-spacing:.8px;white-space:nowrap;}
+  .fsep{width:1px;height:20px;background:var(--border);flex-shrink:0;}
+  .controls-row input[type="text"]{background:var(--surface);border:1px solid var(--border);
+    border-radius:6px;color:var(--text);font-family:var(--sans);font-size:13px;padding:7px 12px;
+    width:240px;outline:none;transition:border-color .2s;}
+  .controls-row input[type="text"]:focus{border-color:var(--accent);}
+  .controls-row input[type="text"]::placeholder{color:var(--text-muted);}
+  .fbtn{background:var(--surface);border:1px solid var(--border);border-radius:6px;
+    color:var(--text-dim);font-family:var(--mono);font-size:11px;padding:5px 11px;
+    cursor:pointer;transition:all .15s;letter-spacing:.3px;white-space:nowrap;}
+  .fbtn:hover{border-color:var(--accent);color:var(--accent);}
+  .fbtn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  /* priority filter colours */
+  .fbtn[data-f="critical"]:hover,.fbtn[data-f="critical"].active{background:#dc2626;border-color:#dc2626;color:#fff;}
+  .fbtn[data-f="high"]:hover,.fbtn[data-f="high"].active{background:#f97316;border-color:#f97316;color:#fff;}
+  .fbtn[data-f="medium"]:hover,.fbtn[data-f="medium"].active{background:#f59e0b;border-color:#f59e0b;color:#000;}
+  .fbtn[data-f="low"]:hover,.fbtn[data-f="low"].active{background:#22c55e;border-color:#22c55e;color:#000;}
+  .reset-btn{background:transparent;border:1px solid var(--border);border-radius:6px;
+    color:var(--text-muted);font-size:11px;padding:5px 12px;cursor:pointer;font-family:var(--mono);
+    margin-left:auto;transition:all .15s;}
+  .reset-btn:hover{border-color:var(--red);color:var(--red);}
+
+  /* SECTION */
+  .section{margin-bottom:16px;border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+  .section-header{display:flex;align-items:center;gap:12px;padding:13px 18px;
+    background:var(--surface);cursor:pointer;user-select:none;
+    border-bottom:1px solid var(--border);transition:background .15s;}
+  .section-header:hover{background:var(--surface2);}
+  .section-icon{font-size:16px;width:24px;text-align:center;}
+  .section-title{font-family:var(--mono);font-size:13px;font-weight:600;
+    color:var(--text);flex:1;letter-spacing:.2px;}
+  .section-badge{font-family:var(--mono);font-size:11px;background:var(--surface2);
+    border:1px solid var(--border);border-radius:4px;padding:2px 8px;color:var(--text-muted);}
+  .section-progress{height:3px;background:var(--border);overflow:hidden;}
+  .section-progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));
+    transition:width .3s ease;}
+  .chevron{color:var(--text-muted);font-size:10px;transition:transform .2s;}
+  .section.collapsed .chevron{transform:rotate(-90deg);}
+  .section.collapsed .section-body{display:none;}
+  .section-body{background:var(--bg);}
+
+  /* CHECK ITEM */
+  .check-item{display:flex;align-items:flex-start;gap:12px;padding:10px 18px;
+    border-bottom:1px solid #1a1c24;transition:background .1s;}
+  .check-item:last-child{border-bottom:none;}
+  .check-item:hover{background:rgba(79,156,249,.04);}
+  .check-item.status-pass{background:rgba(34,197,94,.04);}
+  .check-item.status-fail{background:rgba(239,68,68,.06);}
+
+  .check-num{font-family:var(--mono);font-size:10px;color:var(--text-muted);
+    min-width:34px;padding-top:3px;flex-shrink:0;}
+  .check-content{flex:1;min-width:0;}
+  .check-text{font-size:13px;color:var(--text);line-height:1.55;}
+  .check-text code{font-family:var(--mono);font-size:11.5px;background:var(--surface2);
+    border:1px solid var(--border);border-radius:3px;padding:1px 5px;color:var(--accent);}
+
+  /* TYPE TAG */
+  .check-tag{display:inline-block;font-size:10px;font-family:var(--mono);border-radius:3px;
+    padding:1px 6px;margin-right:4px;vertical-align:middle;border:1px solid;white-space:nowrap;}
+  .tag-api {color:#7c3aed;border-color:#7c3aed44;background:#7c3aed11;}
+  .tag-ui  {color:#0ea5e9;border-color:#0ea5e944;background:#0ea5e911;}
+  .tag-biz {color:#f59e0b;border-color:#f59e0b44;background:#f59e0b11;}
+  .tag-sec {color:#ef4444;border-color:#ef444444;background:#ef444411;}
+  .tag-edge{color:#f97316;border-color:#f9731644;background:#f9731611;}
+
+  /* BADGE ROW */
+  .badge-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;align-items:center;}
+  .bdg{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-family:var(--mono);
+    border-radius:3px;padding:1px 7px;border:1px solid;white-space:nowrap;}
+  /* auto */
+  .bdg-auto  {color:#a855f7;border-color:#a855f744;background:#a855f711;}
+  /* smoke / regression */
+  .bdg-smoke {color:#06b6d4;border-color:#06b6d444;background:#06b6d411;}
+  .bdg-regr  {color:#8b5cf6;border-color:#8b5cf644;background:#8b5cf611;}
+  /* priority */
+  .bdg-critical{color:#dc2626;border-color:#dc262644;background:#dc262611;}
+  .bdg-high    {color:#f97316;border-color:#f9731644;background:#f9731611;}
+  .bdg-medium  {color:#f59e0b;border-color:#f59e0b44;background:#f59e0b11;}
+  .bdg-low     {color:#22c55e;border-color:#22c55e44;background:#22c55e11;}
+
+  /* ACTIONS */
+  .check-actions{display:flex;gap:6px;align-items:center;padding-top:1px;flex-shrink:0;}
+  .status-btn{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);
+    background:var(--surface);cursor:pointer;display:flex;align-items:center;
+    justify-content:center;font-size:13px;transition:all .15s;color:var(--text-muted);}
+  .status-btn:hover{border-color:var(--accent);}
+  .btn-pass.active{background:#052e16;border-color:var(--green);}
+  .btn-fail.active{background:#450a0a;border-color:var(--red);}
+  .note-input{display:none;width:100%;margin-top:6px;background:var(--surface);
+    border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:var(--sans);
+    font-size:12px;padding:5px 8px;resize:vertical;min-height:40px;outline:none;}
+  .note-input:focus{border-color:var(--accent);}
+  .check-item.has-note .note-input{display:block;}
+
+  @media print{
+    body{background:#fff;color:#000;padding:16px;}
+    .controls-wrap,.status-btn,.fbtn,.reset-btn{display:none;}
+    .section{border:1px solid #ccc;break-inside:avoid;}
+    .section-header{background:#f5f5f5;}
+    .check-text code{background:#eee;color:#333;}
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>✦ Kanban TODO App — Чеклист тестування</h1>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-box"><div class="val" id="total-count">0</div><div class="lbl">Всього</div></div>
+    <div class="stat-box"><div class="val" id="passed-count" style="color:var(--green)">0</div><div class="lbl">Passed</div></div>
+    <div class="stat-box"><div class="val" id="failed-count" style="color:var(--red)">0</div><div class="lbl">Failed</div></div>
+    <div class="stat-box"><div class="val" id="remain-count" style="color:var(--text-muted)">0</div><div class="lbl">Open</div></div>
+  </div>
+</div>
+
+<div class="controls-wrap">
+  <!-- Row 1: search + status + type -->
+  <div class="controls-row">
+    <input type="text" id="search-input" placeholder="🔍  Пошук по тексту…" oninput="filterItems()">
+    <div class="fsep"></div>
+    <span class="fl">Статус</span>
+    <button class="fbtn active" data-f="all"   onclick="setFilter('all',this)">Всі</button>
+    <button class="fbtn" data-f="open"  onclick="setFilter('open',this)">Open</button>
+    <button class="fbtn" data-f="pass"  onclick="setFilter('pass',this)">Pass</button>
+    <button class="fbtn" data-f="fail"  onclick="setFilter('fail',this)">Fail</button>
+    <div class="fsep"></div>
+    <span class="fl">Тип</span>
+    <button class="fbtn" data-f="api"  onclick="setFilter('api',this)"  style="border-color:#7c3aed44">API</button>
+    <button class="fbtn" data-f="ui"   onclick="setFilter('ui',this)"   style="border-color:#0ea5e944">UI</button>
+    <button class="fbtn" data-f="biz"  onclick="setFilter('biz',this)"  style="border-color:#f59e0b44">BIZ</button>
+    <button class="fbtn" data-f="sec"  onclick="setFilter('sec',this)"  style="border-color:#ef444444">SEC</button>
+    <button class="fbtn" data-f="edge" onclick="setFilter('edge',this)" style="border-color:#f9731644">EDGE</button>
+    <button class="reset-btn" onclick="resetAll()">↺ Скинути прогрес</button>
+  </div>
+  <!-- Row 2: run type + priority -->
+  <div class="controls-row">
+    <span class="fl">Run</span>
+    <button class="fbtn" data-f="smoke" onclick="setFilter('smoke',this)" style="color:#06b6d4;border-color:#06b6d444">🔥 Smoke</button>
+    <button class="fbtn" data-f="regr"  onclick="setFilter('regr',this)"  style="color:#8b5cf6;border-color:#8b5cf644">🔄 Regression</button>
+    <button class="fbtn" data-f="auto"  onclick="setFilter('auto',this)"  style="color:#a855f7;border-color:#a855f744">🤖 Automation</button>
+    <div class="fsep"></div>
+    <span class="fl">Пріоритет</span>
+    <button class="fbtn" data-f="critical" onclick="setFilter('critical',this)" style="color:#dc2626;border-color:#dc262644">🔴 Critical</button>
+    <button class="fbtn" data-f="high"     onclick="setFilter('high',this)"     style="color:#f97316;border-color:#f9731644">🟠 High</button>
+    <button class="fbtn" data-f="medium"   onclick="setFilter('medium',this)"   style="color:#f59e0b;border-color:#f59e0b44">🟡 Medium</button>
+    <button class="fbtn" data-f="low"      onclick="setFilter('low',this)"      style="color:#22c55e;border-color:#22c55e44">🟢 Low</button>
+  </div>
+</div>
+
+<div id="checklist-root"></div>
+
+<script>
+// Fields per item:
+//   t    : 'api'|'ui'|'biz'|'sec'|'edge'
+//   p    : 'critical'|'high'|'medium'|'low'
+//   run  : array subset of ['smoke','regr']
+//   auto : true | undefined
+//   text : HTML string
+//
+// YAML contract used for all API cases:
+//   Auth:
+//     POST /api/auth/register       → 201 {message} | 400 {errors} | 409 {message} | 500
+//     GET  /api/auth/session        → 200 {user,expires} or {}
+//     GET  /api/auth/csrf           → 200 {csrfToken}
+//     POST /api/auth/callback/credentials (x-www-form-urlencoded + csrfToken) → 200 sets cookie | 401
+//     POST /api/auth/signout        → 200 clears cookie
+//   Tasks (cookie: next-auth.session-token):
+//     GET    /api/tasks             → 200 Task[] | 401 | 404 | 500
+//     POST   /api/tasks             → 201 Task   | 400 {errors} | 401 | 404 | 500
+//     GET    /api/tasks/:taskId     → 200 Task   | 401 | 404 | 500
+//     PUT    /api/tasks/:taskId     → 200 Task   | 400 | 401 | 404 | 500   (NOT PATCH)
+//     DELETE /api/tasks/:taskId     → 204        | 400 | 401 | 404 | 500
+//   Task schema: {id(uuid), userId(uuid), title(1-255), description?(<=1000), priority(High|Medium|Low), status(Backlog|Todo|In Progress|Done), createdAt(date-time)}
+
+const data = [
+  // ────────────────────────────────────────────────────────────
+  { id:'s1', icon:'🔐', title:'1. Реєстрація користувача', items:[
+    { t:'ui',  p:'high',     run:[],
+      text:'Форма реєстрації містить поля: Email, Пароль, Підтвердження паролю' },
+    { t:'biz', p:'critical', run:['regr'],
+      text:'Email є обов’язковим — форма не відправляється без нього' },
+    { t:'biz', p:'high',     run:[],
+      text:'Валідація формату email: <code>user@</code>, <code>@domain.com</code> → повідомлення про помилку' },
+    { t:'biz', p:'high',     run:[],
+      text:'Пароль менше 8 символів → повідомлення про помилку (мінімум 8 символів per schema)' },
+    { t:'biz', p:'high',     run:[],
+      text:'Якщо <code>confirmPassword</code> не збігається з <code>password</code> → відповідна помилка' },
+    { t:'api', p:'critical', run:['smoke','regr'],
+      text:'<code>POST /api/auth/register</code> з валідним тілом <code>{email, password, confirmPassword}</code> → <code>201</code> з тілом <code>{"message":"User registered successfully"}</code>' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>POST /api/auth/register</code> з невалідним email або паролем &lt;8 символів → <code>400</code> з тілом <code>{"errors":{fieldName:[...]}}</code>' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>POST /api/auth/register</code> з вже існуючим email → <code>409</code> з тілом <code>{"message":"User with this email already exists"}</code>' },
+    { t:'sec', p:'critical', run:[],
+      text:'Пароль зберігається у db.json у вигляді bcrypt-хешу, а не у відкритому вигляді' },
+    { t:'edge',p:'medium',   run:[],
+      text:'Форма з усіма порожніми полями: усі помилки з <code>errors</code> відображаються користувачу' },
+  ]},
+  // ────────────────────────────────────────────────────────────
+  { id:'s2', icon:'🔑', title:'2. Авторизація та Logout', items:[
+    { t:'ui',  p:'high',     run:[],
+      text:'Форма входу містить поля Email та Пароль' },
+    { t:'api', p:'critical', run:['regr'],
+      text:'<code>GET /api/auth/csrf</code> → <code>200</code> з тілом <code>{"csrfToken":"..."}</code> (обов’язково отримати перед логіном)' },
+    { t:'api', p:'critical', run:['smoke','regr'],
+      text:'<code>POST /api/auth/callback/credentials</code> (Content-Type: <code>application/x-www-form-urlencoded</code>, тіло: <code>csrfToken + email + password</code>) → <code>200</code>, встановлює cookie <code>next-auth.session-token</code>' },
+    { t:'biz', p:'critical', run:['regr'],
+      text:'Успішний вхід через UI → редирект на <code>/dashboard</code>' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>POST /api/auth/callback/credentials</code> з невірним паролем → <code>401 Unauthorized</code>' },
+    { t:'biz', p:'high',     run:[],
+      text:'Вхід з неіснуючим email → повідомлення про помилку, редиректу не відбувається' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>GET /api/auth/session</code> після логіну → <code>200</code> з <code>{"user":{"email":"..."},"expires":"..."}</code>; до логіну → <code>200</code> з <code>{}</code>' },
+    { t:'sec', p:'critical', run:['regr'],
+      text:'Прямий запит на <code>/dashboard</code> без cookie → middleware перенаправляє на сторінку входу' },
+    { t:'biz', p:'critical', run:['regr'],
+      text:'Logout: кнопка "Вийти" завершує сесію та перенаправляє на сторінку входу' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>POST /api/auth/signout</code> (з csrfToken) → <code>200</code>, cookie <code>next-auth.session-token</code> очищено; наступний <code>GET /api/tasks</code> → <code>401</code>' },
+    { t:'sec', p:'high',     run:[],
+      text:'Session expired: після закінчення часу дії JWT будь-який запит до <code>/api/tasks</code> → <code>401</code>; UI показує повідомлення або редирект на вхід' },
+    { t:'edge',p:'medium',   run:[],
+      text:'Після logout кнопка "Назад" у браузері не повертає на захищену сторінку без повторного входу' },
+    { t:'edge',p:'low',      run:[],
+      text:'Після закриття браузера та повторного відкриття — стан авторизації відновлюється (сесія збережена)' },
+  ]},
+  // ────────────────────────────────────────────────────────────
+  { id:'s3', icon:'✏️', title:'3. Створення задачі', items:[
+    { t:'ui',  p:'high',     run:[],
+      text:'Форма містить поля: Title (обов’язк., макс. 255), Description (необов’язк., макс. 1000), Priority (High / Medium / Low)' },
+    { t:'biz', p:'critical', run:['regr'],
+      text:'Поле Title є обов’язковим — задача не створюється без нього' },
+    { t:'biz', p:'high',     run:[],
+      text:'Title понад 255 символів → помилка валідації' },
+    { t:'biz', p:'medium',   run:[],
+      text:'Description понад 1000 символів → помилка валідації' },
+    { t:'ui',  p:'critical', run:['smoke','regr'], auto:true,
+      text:'Створення задачі через UI: заповнити форму → натиснути "Create" → задача з’являється у колонці Backlog без перезавантаження сторінки' },
+    { t:'api', p:'critical', run:['regr'],
+      text:'<code>POST /api/tasks</code> з тілом <code>{"title":"...","priority":"High"}</code> → <code>201</code>, відповідь відповідає схемі Task: <code>{id(uuid), userId(uuid), title, description?, priority, status:"Backlog", createdAt}</code>' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>POST /api/tasks</code> без поля <code>title</code> → <code>400</code> з тілом <code>{"errors":{"title":[...]}}</code>' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>POST /api/tasks</code> з <code>priority</code> поза enum (не High/Medium/Low) → <code>400</code> з описом помилки Zod' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>POST /api/tasks</code> без cookie авторизації → <code>401</code> з тілом <code>{"message":"Unauthorized"}</code>' },
+    { t:'biz', p:'critical', run:['regr'],
+      text:'Нова задача завжди отримує <code>status: "Backlog"</code> незалежно від значення у тілі запиту' },
+    { t:'ui',  p:'high',     run:['regr'],
+      text:'Пріоритет відображається кольоровою смугою border-l-4: High — #DC2626, Medium — #D97706, Low — #059669' },
+    { t:'edge',p:'high',     run:[],
+      text:'Duplicate click: подвійне натискання "Create" не створює дублікат — кнопка дизейблиться або запит дедуплікується' },
+    { t:'edge',p:'medium',   run:[],
+      text:'Refresh після create: F5 одразу після створення — задача залишається на дошці (збережена у db.json)' },
+    { t:'edge',p:'medium',   run:[],
+      text:'Title лише з пробілами → Zod-валідація відхиляє або обробляє поле як порожнє' },
+    { t:'sec', p:'high',     run:[],
+      text:'Title або Description містять <code>&lt;script&gt;alert(1)&lt;/script&gt;</code> → відображається як plain text, XSS відсутній (React escaping)' },
+  ]},
+  // ────────────────────────────────────────────────────────────
+  { id:'s4', icon:'📝', title:'4. Редагування задачі', items:[
+    { t:'ui',  p:'high',     run:['regr'], auto:true,
+      text:'Редагування відкривається у модальному вікні з попередньо заповненими полями' },
+    { t:'biz', p:'critical', run:['regr'], auto:true,
+      text:'Зміни зберігаються при натисканні "Save" — оновлені дані відображаються на картці' },
+    { t:'api', p:'critical', run:['regr'],
+      text:'<code>PUT /api/tasks/:taskId</code> з повним тілом <code>{title, description, priority, status}</code> → <code>200</code>, відповідь — оновлений об’єкт Task' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>PUT /api/tasks/:taskId</code> лише з <code>{"status":"Done"}</code> (drag-and-drop сценарій) → <code>200</code> з оновленим Task (часткове оновлення)' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>PUT /api/tasks/:taskId</code> з <code>{"description":null}</code> → <code>200</code>, поле description очищено (nullable per schema)' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>PUT /api/tasks/:taskId</code> з неіснуючим taskId → <code>404</code> з тілом <code>{"message":"..."}</code>' },
+    { t:'api', p:'medium',   run:[],
+      text:'<code>PUT /api/tasks/:taskId</code> з невалідним полем (напр. <code>priority:"ULTRA"</code>) → <code>400</code> з <code>{"errors":{...}}</code> або <code>{"message":"..."}</code>' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>PUT /api/tasks/:taskId</code> без cookie авторизації → <code>401</code>' },
+    { t:'biz', p:'high',     run:[],
+      text:'Натискання "Cancel" або закриття діалогу — незбережені зміни скасовуються' },
+    { t:'biz', p:'high',     run:[],
+      text:'Можна змінити статус у формі редагування (Backlog / Todo / In Progress / Done)' },
+    { t:'biz', p:'medium',   run:[],
+      text:'Можна змінити пріоритет у формі редагування' },
+    { t:'edge',p:'medium',   run:[],
+      text:'Refresh після edit: F5 одразу після збереження — зміни залишаються (не відкочуються)' },
+    { t:'edge',p:'medium',   run:[],
+      text:'Видалити весь текст Title та спробувати зберегти → помилка валідації, запит не відправляється' },
+    { t:'sec', p:'critical', run:['regr'],
+      text:'Користувач A не може редагувати задачу B: <code>PUT /api/tasks/:taskId</code> → <code>404</code> або <code>403</code>' },
+  ]},
+  // ────────────────────────────────────────────────────────────
+  { id:'s5', icon:'🗑️', title:'5. Видалення задачі', items:[
+    { t:'ui',  p:'high',     run:[],
+      text:'Опція "Delete" доступна у dropdown-меню картки задачі' },
+    { t:'biz', p:'critical', run:['regr'],
+      text:'Після підтвердження видалення задача зникає з дошки без перезавантаження' },
+    { t:'api', p:'critical', run:['smoke','regr'], auto:true,
+      text:'<code>DELETE /api/tasks/:taskId</code> → <code>204 No Content</code> (пустe тіло відповіді per spec)' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>DELETE /api/tasks/:taskId</code> з неіснуючим taskId → <code>404</code> з тілом <code>{"message":"..."}</code>' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>DELETE /api/tasks/:taskId</code> без cookie авторизації → <code>401</code>' },
+    { t:'api', p:'medium',   run:[],
+      text:'<code>DELETE /api/tasks/:taskId</code> без taskId у path → <code>400</code> з тілом <code>{"message":"..."}</code>' },
+    { t:'biz', p:'high',     run:[],
+      text:'Видалення безповоротне — задача відсутня у наступному <code>GET /api/tasks</code>' },
+    { t:'edge',p:'medium',   run:[],
+      text:'Refresh після delete: F5 одразу після видалення — задача не з’являється знову (db.json оновлений)' },
+    { t:'edge',p:'medium',   run:[],
+      text:'Після delete → відсутні помилки у консолі браузера, TanStack Query cache оновлюється коректно' },
+    { t:'sec', p:'critical', run:['regr'],
+      text:'Користувач A не може видалити задачу B: <code>DELETE /api/tasks/:taskId</code> → <code>404</code> або <code>403</code>' },
+  ]},
+  // ────────────────────────────────────────────────────────────
+  { id:'s6', icon:'📋', title:'6. Kanban Board — відображення', items:[
+    { t:'ui',  p:'critical', run:['smoke','regr'],
+      text:'Дошка містить рівно 4 колонки: Backlog, Todo, In Progress, Done' },
+    { t:'ui',  p:'high',     run:[],
+      text:'Колонки мають однакову ширину та не перекриваються' },
+    { t:'ui',  p:'high',     run:[],
+      text:'Картка відображає: title, priority (border-l-4), status, description (якщо є), createdAt' },
+    { t:'biz', p:'critical', run:['regr'],
+      text:'Задачі відображаються у колонці відповідно до свого <code>status</code>' },
+    { t:'biz', p:'critical', run:['regr'],
+      text:'Задачі відображаються тільки для поточного авторизованого користувача' },
+    { t:'api', p:'critical', run:['regr'],
+      text:'<code>GET /api/tasks</code> → <code>200</code>, масив об’єктів Task лише поточного userId (ізоляція даних)' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>GET /api/tasks/:taskId</code> → <code>200</code>, повертає один об’єкт Task з усіма полями схеми' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>GET /api/tasks</code> або <code>GET /api/tasks/:taskId</code> без cookie → <code>401</code>' },
+    { t:'ui',  p:'medium',   run:[],
+      text:'Порожні колонки відображаються коректно і не зникають з дошки' },
+    { t:'edge',p:'low',      run:[],
+      text:'Велика кількість задач в одній колонці — прокрутка без порушення макету' },
+    { t:'api', p:'high',     run:[],
+      text:'<code>GET /api/tasks/:taskId</code> чужої задачі → <code>404</code> (ізоляція даних між користувачами)' },
+  ]},
+  // ────────────────────────────────────────────────────────────
+  { id:'s7', icon:'🖱️', title:'7. Drag-and-Drop', items:[
+    { t:'ui',  p:'high',     run:[],
+      text:'Задачу можна перетягнути між колонками мишкою (@hello-pangea/dnd)' },
+    { t:'biz', p:'critical', run:['regr'],
+      text:'Після drop статус задачі оновлюється у UI та зберігається' },
+    { t:'api', p:'critical', run:['regr'],
+      text:'Після drop → <code>PUT /api/tasks/:taskId</code> з тілом <code>{"status":"&lt;нова_колонка&gt;"}</code> → <code>200</code> з оновленим Task' },
+    { t:'ui',  p:'medium',   run:[],
+      text:'Під час перетягування відображається placeholder або highlight у цільовій колонці' },
+    { t:'biz', p:'medium',   run:[],
+      text:'Відпускання задачі поза колонкою — задача повертається на початкову позицію' },
+    { t:'edge',p:'medium',   run:[],
+      text:'Швидке перетягування кількох задач підряд — стан дошки залишається консистентним' },
+    { t:'edge',p:'low',      run:[],
+      text:'Скасування drag клавішею Escape — задача повертається на попереднє місце' },
+  ]},
+
+  // ────────────────────────────────────────────────────────────
+  { id:'s9', icon:'🔒', title:'9. Безпека', items:[
+    { t:'sec', p:'critical', run:[],
+      text:'Паролі у db.json хешовані bcryptjs — відсутній plaintext' },
+    { t:'sec', p:'critical', run:[],
+      text:'JWT-сесія (cookie) містить userId, але не пароль або хеш' },
+
+    { t:'sec', p:'high',     run:[],
+      text:'Хеш паролю не повертається у жодній відповіді API' },
+    { t:'sec', p:'high',     run:[],
+      text:'<code>NEXTAUTH_SECRET</code> задано у .env і не захардкоджений у коді' },
+    { t:'sec', p:'high',     run:[],
+      text:'XSS: title/description з HTML/Script → React відображає як plain text' },
+
+  ]},
+
+  // ────────────────────────────────────────────────────────────
+  { id:'s11', icon:'🐳', title:'11. Docker та середовище', items:[
+    { t:'biz', p:'high',     run:[],
+      text:'<code>docker compose up</code> збирає та запускає застосунок без помилок' },
+    { t:'biz', p:'critical', run:['smoke','regr'],
+      text:'Застосунок доступний на <code>http://localhost:3005</code> після запуску' },
+    { t:'biz', p:'medium',   run:[],
+      text:'Dockerfile базується на <code>node:20-alpine</code>' },
+    { t:'sec', p:'high',     run:[],
+      text:'Файл <code>.env</code> не потрапляє у Docker image (.dockerignore)' },
+    { t:'biz', p:'high',     run:[],
+      text:'Змінні <code>NEXTAUTH_URL</code>, <code>NEXTAUTH_SECRET</code>, <code>NODE_ENV</code> винесені у .env' },
+
+    { t:'edge',p:'low',      run:[],
+      text:'<code>NODE_ENV=production</code> — debug-логи відсутні у консолі' },
+  ]},
+  // ────────────────────────────────────────────────────────────
+  { id:'s12', icon:'📱', title:'12. UX, Адаптивність та Кросбраузерність', items:[
+    { t:'ui',  p:'high',     run:[],
+      text:'Сторінка авторизації: форма центрована, є перемикач між входом та реєстрацією' },
+    { t:'ui',  p:'high',     run:[],
+      text:'Валідація у реальному часі — помилки з’являються без натискання Submit' },
+    { t:'ui',  p:'high',     run:[],
+      text:'Header містить навігацію та кнопку Logout' },
+    { t:'ui',  p:'medium',   run:[],
+      text:'Модальне вікно редагування закривається при кліку за межами або на Cancel' },
+    { t:'ui',  p:'medium',   run:[],
+      text:'Підтвердження при видаленні задачі (діалог або toast)' },
+    { t:'biz', p:'high',     run:[],
+      text:'Час завантаження дашборду < 3 секунд (вимога PRD)' },
+    { t:'ui',  p:'high',     run:[],
+      text:'Адаптивність Desktop (≥1280px): всі 4 колонки видимі без горизонтального скролу' },
+    { t:'ui',  p:'medium',   run:[],
+      text:'Адаптивність Tablet (768px): дошка адаптується без поламаного макету' },
+    { t:'ui',  p:'medium',   run:[],
+      text:'Адаптивність Mobile (375px): ключові функції доступні та не перекриваються' },
+    { t:'ui',  p:'high',     run:[],
+      text:'Кросбраузерність Chrome (latest): всі функції працюють коректно' },
+    { t:'ui',  p:'high',     run:[],
+      text:'Кросбраузерність Firefox (latest): всі функції працюють коректно' },
+    { t:'ui',  p:'medium',   run:[],
+      text:'Кросбраузерність Safari (latest): drag-and-drop та модалки коректні' },
+    { t:'ui',  p:'medium',   run:[],
+      text:'Кросбраузерність Edge (latest): відсутні layout-помилки та JS-помилки у консолі' },
+  ]},
+];
+
+// ── Runtime ──────────────────────────────────────────────────────
+let state = {};
+let currentFilter = 'all';
+
+const PRIO_LABELS = {critical:'🔴 Critical', high:'🟠 High', medium:'🟡 Medium', low:'🟢 Low'};
+
+function buildChecklist() {
+  const root = document.getElementById('checklist-root');
+  root.innerHTML = '';
+  let globalIdx = 1;
+
+  data.forEach(section => {
+    const div = document.createElement('div');
+    div.className = 'section';
+    div.id = section.id;
+
+    const total = section.items.length;
+    const hdr = document.createElement('div');
+    hdr.className = 'section-header';
+    hdr.innerHTML = `
+      <span class="section-icon">${section.icon}</span>
+      <span class="section-title">${section.title}</span>
+      <span class="section-badge" id="badge-${section.id}">0/${total}</span>
+      <span class="chevron">▼</span>`;
+    hdr.onclick = () => div.classList.toggle('collapsed');
+
+    const prog = document.createElement('div');
+    prog.className = 'section-progress';
+    prog.innerHTML = `<div class="section-progress-bar" id="prog-${section.id}" style="width:0%"></div>`;
+
+    const body = document.createElement('div');
+    body.className = 'section-body';
+
+    section.items.forEach((item, i) => {
+      const key = `${section.id}_${i}`;
+      if (!state[key]) state[key] = { status: 'open', note: '' };
+
+      const row = document.createElement('div');
+      row.className = 'check-item';
+      row.id = `item-${key}`;
+      row.dataset.status = state[key].status;
+      row.dataset.tag    = item.t;
+      row.dataset.prio   = item.p;
+      row.dataset.auto   = item.auto  ? 'true' : 'false';
+      row.dataset.smoke  = (item.run||[]).includes('smoke') ? 'true' : 'false';
+      row.dataset.regr   = (item.run||[]).includes('regr')  ? 'true' : 'false';
+
+      if (state[key].status === 'pass') row.classList.add('status-pass');
+      if (state[key].status === 'fail') row.classList.add('status-fail');
+      if (state[key].note) row.classList.add('has-note');
+
+      let badges = '';
+      if (item.auto)                         badges += `<span class="bdg bdg-auto">🤖 Automation</span>`;
+      if ((item.run||[]).includes('smoke'))  badges += `<span class="bdg bdg-smoke">🔥 Smoke</span>`;
+      if ((item.run||[]).includes('regr'))   badges += `<span class="bdg bdg-regr">🔄 Regression</span>`;
+      badges += `<span class="bdg bdg-${item.p}">${PRIO_LABELS[item.p]||item.p}</span>`;
+
+      row.innerHTML = `
+        <span class="check-num">#${String(globalIdx).padStart(3,'0')}</span>
+        <div class="check-content">
+          <div class="check-text"><span class="check-tag tag-${item.t}">${item.t.toUpperCase()}</span>${item.text}</div>
+          <div class="badge-row">${badges}</div>
+          <textarea class="note-input" placeholder="Нотатка…" data-key="${key}">${state[key].note}</textarea>
+        </div>
+        <div class="check-actions">
+          <button class="status-btn btn-pass ${state[key].status==='pass'?'active':''}" title="Pass" onclick="setStatus('${key}','pass',this)">✓</button>
+          <button class="status-btn btn-fail ${state[key].status==='fail'?'active':''}" title="Fail" onclick="setStatus('${key}','fail',this)">✗</button>
+          <button class="status-btn" title="Нотатка" onclick="toggleNote('${key}')">📝</button>
+        </div>`;
+
+      row.querySelector('.note-input').addEventListener('input', e => {
+        state[key].note = e.target.value;
+        saveState();
+      });
+      body.appendChild(row);
+      globalIdx++;
+    });
+
+    div.appendChild(hdr);
+    div.appendChild(prog);
+    div.appendChild(body);
+    root.appendChild(div);
+  });
+
+  updateStats();
+  applyFilter(currentFilter);
+}
+
+function setStatus(key, status, btn) {
+  const row = document.getElementById(`item-${key}`);
+  if (state[key].status === status) {
+    state[key].status = 'open';
+    row.classList.remove('status-pass','status-fail');
+    row.dataset.status = 'open';
+  } else {
+    state[key].status = status;
+    row.classList.toggle('status-pass', status==='pass');
+    row.classList.toggle('status-fail', status==='fail');
+    row.dataset.status = status;
+  }
+  row.querySelectorAll('.status-btn').forEach(b => b.classList.remove('active'));
+  if (state[key].status !== 'open') btn.classList.add('active');
+  saveState();
+  updateStats();
+}
+
+function toggleNote(key) {
+  const row = document.getElementById(`item-${key}`);
+  row.classList.toggle('has-note');
+  if (row.classList.contains('has-note')) row.querySelector('.note-input').focus();
+}
+
+function updateStats() {
+  let total=0, passed=0, failed=0;
+  data.forEach(section => {
+    let sPassed=0;
+    section.items.forEach((item,i) => {
+      const key=`${section.id}_${i}`;
+      total++;
+      if (state[key]?.status==='pass') { passed++; sPassed++; }
+      if (state[key]?.status==='fail') failed++;
+    });
+    const pct   = section.items.length ? (sPassed/section.items.length*100).toFixed(0) : 0;
+    const bar   = document.getElementById(`prog-${section.id}`);
+    const badge = document.getElementById(`badge-${section.id}`);
+    if (bar)   bar.style.width = pct+'%';
+    if (badge) badge.textContent = `${sPassed}/${section.items.length}`;
+  });
+  document.getElementById('total-count').textContent  = total;
+  document.getElementById('passed-count').textContent = passed;
+  document.getElementById('failed-count').textContent = failed;
+  document.getElementById('remain-count').textContent = total-passed-failed;
+}
+
+function saveState()  { try { localStorage.setItem('kanban_todo_cl_v2', JSON.stringify(state)); } catch(e){} }
+function loadState()  { try { const s=localStorage.getItem('kanban_todo_cl_v2'); if(s) state=JSON.parse(s); } catch(e){} }
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  applyFilter(f);
+}
+
+function applyFilter(f) {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  document.querySelectorAll('.check-item').forEach(row => {
+    let match = false;
+    if      (f==='all')    match = true;
+    else if (f==='open'||f==='pass'||f==='fail') match = row.dataset.status === f;
+    else if (['api','ui','biz','sec','edge'].includes(f)) match = row.dataset.tag === f;
+    else if (f==='auto')   match = row.dataset.auto  === 'true';
+    else if (f==='smoke')  match = row.dataset.smoke === 'true';
+    else if (f==='regr')   match = row.dataset.regr  === 'true';
+    else if (['critical','high','medium','low'].includes(f)) match = row.dataset.prio === f;
+    const txt = row.querySelector('.check-text').textContent.toLowerCase();
+    row.style.display = (match && (!q || txt.includes(q))) ? '' : 'none';
+  });
+}
+
+function filterItems() { applyFilter(currentFilter); }
+
+function resetAll() {
+  if (!confirm('Скинути весь прогрес?')) return;
+  state = {};
+  try { localStorage.removeItem('kanban_todo_cl_v2'); } catch(e) {}
+  buildChecklist();
+}
+
+loadState();
+buildChecklist();
+</script>
+</body>
+</html>

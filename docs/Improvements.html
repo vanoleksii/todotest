@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Пропозиції покращення — Kanban TODO App</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:#0e0f14; --surface:#16181f; --surface2:#1e2029; --border:#2a2d3a;
+    --accent:#4f9cf9; --green:#22c55e; --yellow:#f59e0b; --red:#ef4444;
+    --orange:#f97316; --purple:#a855f7; --cyan:#06b6d4;
+    --text:#e2e6f0; --text-muted:#6b7280; --text-dim:#9ca3af;
+    --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;
+    line-height:1.6;padding:32px 24px;max-width:1040px;margin:0 auto;}
+
+  /* HEADER */
+  .header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;
+    margin-bottom:32px;padding-bottom:24px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+  .header-left h1{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--accent);
+    letter-spacing:-0.5px;margin-bottom:4px;}
+  .header-left .subtitle{color:var(--text-muted);font-size:13px;font-family:var(--mono);}
+  .stats-bar{display:flex;gap:10px;flex-wrap:wrap;}
+  .stat-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:10px 14px;text-align:center;min-width:72px;}
+  .stat-box .val{font-family:var(--mono);font-size:20px;font-weight:600;color:var(--accent);}
+  .stat-box .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.8px;
+    color:var(--text-muted);margin-top:2px;}
+
+  /* CONTROLS */
+  .controls-wrap{display:flex;flex-direction:column;gap:8px;margin-bottom:24px;}
+  .controls-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;}
+  .fl{font-family:var(--mono);font-size:10px;color:var(--text-muted);text-transform:uppercase;
+    letter-spacing:.8px;white-space:nowrap;}
+  .fsep{width:1px;height:20px;background:var(--border);flex-shrink:0;}
+  .controls-row input[type="text"]{background:var(--surface);border:1px solid var(--border);
+    border-radius:6px;color:var(--text);font-family:var(--sans);font-size:13px;padding:7px 12px;
+    width:240px;outline:none;transition:border-color .2s;}
+  .controls-row input[type="text"]:focus{border-color:var(--accent);}
+  .controls-row input[type="text"]::placeholder{color:var(--text-muted);}
+  .fbtn{background:var(--surface);border:1px solid var(--border);border-radius:6px;
+    color:var(--text-dim);font-family:var(--mono);font-size:11px;padding:5px 11px;
+    cursor:pointer;transition:all .15s;letter-spacing:.3px;white-space:nowrap;}
+  .fbtn:hover{border-color:var(--accent);color:var(--accent);}
+  .fbtn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .fbtn[data-f="critical"]:hover,.fbtn[data-f="critical"].active{background:#dc2626;border-color:#dc2626;color:#fff;}
+  .fbtn[data-f="high"]:hover,.fbtn[data-f="high"].active{background:#f97316;border-color:#f97316;color:#fff;}
+  .fbtn[data-f="medium"]:hover,.fbtn[data-f="medium"].active{background:#f59e0b;border-color:#f59e0b;color:#000;}
+  .fbtn[data-f="low"]:hover,.fbtn[data-f="low"].active{background:#22c55e;border-color:#22c55e;color:#000;}
+  .reset-btn{background:transparent;border:1px solid var(--border);border-radius:6px;
+    color:var(--text-muted);font-size:11px;padding:5px 12px;cursor:pointer;font-family:var(--mono);
+    margin-left:auto;transition:all .15s;}
+  .reset-btn:hover{border-color:var(--red);color:var(--red);}
+
+  /* SECTION */
+  .section{margin-bottom:16px;border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+  .section-header{display:flex;align-items:center;gap:12px;padding:13px 18px;
+    background:var(--surface);cursor:pointer;user-select:none;
+    border-bottom:1px solid var(--border);transition:background .15s;}
+  .section-header:hover{background:var(--surface2);}
+  .section-icon{font-size:16px;width:24px;text-align:center;}
+  .section-title{font-family:var(--mono);font-size:13px;font-weight:600;
+    color:var(--text);flex:1;letter-spacing:.2px;}
+  .section-badge{font-family:var(--mono);font-size:11px;background:var(--surface2);
+    border:1px solid var(--border);border-radius:4px;padding:2px 8px;color:var(--text-muted);}
+  .section-progress{height:3px;background:var(--border);overflow:hidden;}
+  .section-progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));
+    transition:width .3s ease;}
+  .chevron{color:var(--text-muted);font-size:10px;transition:transform .2s;}
+  .section.collapsed .chevron{transform:rotate(-90deg);}
+  .section.collapsed .section-body{display:none;}
+  .section-body{background:var(--bg);}
+
+  /* IMPROVEMENT ITEM */
+  .imp-item{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;
+    border-bottom:1px solid #1a1c24;transition:background .1s;}
+  .imp-item:last-child{border-bottom:none;}
+  .imp-item:hover{background:rgba(79,156,249,.04);}
+  .imp-item.status-done{background:rgba(34,197,94,.04);}
+  .imp-item.status-wont{background:rgba(107,114,128,.04);}
+
+  .imp-num{font-family:var(--mono);font-size:10px;color:var(--text-muted);
+    min-width:34px;padding-top:3px;flex-shrink:0;}
+  .imp-content{flex:1;min-width:0;}
+  .imp-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;
+    font-family:var(--mono);letter-spacing:.1px;}
+  .imp-desc{font-size:13px;color:var(--text-dim);line-height:1.6;margin-top:4px;}
+  .imp-desc code{font-family:var(--mono);font-size:11.5px;background:var(--surface2);
+    border:1px solid var(--border);border-radius:3px;padding:1px 5px;color:var(--accent);}
+
+  /* CODE BLOCK */
+  .code-block{margin-top:10px;background:var(--surface2);border:1px solid var(--border);
+    border-radius:6px;padding:10px 14px;font-family:var(--mono);font-size:11.5px;
+    color:var(--text-dim);line-height:1.7;overflow-x:auto;white-space:pre;}
+  .code-block .kw{color:#7c3aed;}
+  .code-block .str{color:#22c55e;}
+  .code-block .key{color:#4f9cf9;}
+  .code-block .cmt{color:#4b5563;font-style:italic;}
+  .code-block .num{color:#f59e0b;}
+  .code-block .err{color:#ef4444;}
+  .code-block .ok{color:#22c55e;}
+
+  /* SUGGESTION BOX */
+  .suggestion-box{margin-top:10px;background:#0a1628;border:1px solid #1e3a5f;
+    border-left:3px solid var(--accent);border-radius:6px;padding:10px 14px;
+    font-size:12.5px;color:#7db3e8;line-height:1.6;}
+  .suggestion-box .sug-label{font-family:var(--mono);font-size:10px;color:var(--accent);
+    text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px;display:block;}
+  .suggestion-box code{font-family:var(--mono);font-size:11px;background:#112240;
+    border:1px solid #1e3a5f;border-radius:3px;padding:1px 5px;color:#93c5fd;}
+
+  /* CATEGORY TAG */
+  .cat-tag{display:inline-block;font-size:10px;font-family:var(--mono);border-radius:3px;
+    padding:1px 6px;margin-right:4px;vertical-align:middle;border:1px solid;white-space:nowrap;}
+  .cat-arch{color:#7c3aed;border-color:#7c3aed44;background:#7c3aed11;}
+  .cat-sec {color:#ef4444;border-color:#ef444444;background:#ef444411;}
+  .cat-ux  {color:#0ea5e9;border-color:#0ea5e944;background:#0ea5e911;}
+  .cat-perf{color:#f59e0b;border-color:#f59e0b44;background:#f59e0b11;}
+  .cat-api {color:#a855f7;border-color:#a855f744;background:#a855f711;}
+
+  /* BADGE ROW */
+  .badge-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;align-items:center;}
+  .bdg{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-family:var(--mono);
+    border-radius:3px;padding:1px 7px;border:1px solid;white-space:nowrap;}
+  .bdg-critical{color:#dc2626;border-color:#dc262644;background:#dc262611;}
+  .bdg-high    {color:#f97316;border-color:#f9731644;background:#f9731611;}
+  .bdg-medium  {color:#f59e0b;border-color:#f59e0b44;background:#f59e0b11;}
+  .bdg-low     {color:#22c55e;border-color:#22c55e44;background:#22c55e11;}
+  .bdg-effort-low  {color:#06b6d4;border-color:#06b6d444;background:#06b6d411;}
+  .bdg-effort-med  {color:#8b5cf6;border-color:#8b5cf644;background:#8b5cf611;}
+  .bdg-effort-high {color:#f97316;border-color:#f9731644;background:#f9731611;}
+
+  /* ACTIONS */
+  .imp-actions{display:flex;gap:6px;align-items:center;padding-top:1px;flex-shrink:0;}
+  .status-btn{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);
+    background:var(--surface);cursor:pointer;display:flex;align-items:center;
+    justify-content:center;font-size:13px;transition:all .15s;color:var(--text-muted);}
+  .status-btn:hover{border-color:var(--accent);}
+  .btn-done.active{background:#052e16;border-color:var(--green);}
+  .btn-wont.active{background:#1c1c1c;border-color:#4b5563;}
+  .note-input{display:none;width:100%;margin-top:6px;background:var(--surface);
+    border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:var(--sans);
+    font-size:12px;padding:5px 8px;resize:vertical;min-height:40px;outline:none;}
+  .note-input:focus{border-color:var(--accent);}
+  .imp-item.has-note .note-input{display:block;}
+
+  @media print{
+    body{background:#fff;color:#000;padding:16px;}
+    .controls-wrap,.status-btn,.fbtn,.reset-btn{display:none;}
+    .section{border:1px solid #ccc;break-inside:avoid;}
+    .section-header{background:#f5f5f5;}
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>⚙ Kanban TODO App — Пропозиції покращення</h1>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-box"><div class="val" id="total-count">0</div><div class="lbl">Всього</div></div>
+    <div class="stat-box"><div class="val" id="done-count" style="color:var(--green)">0</div><div class="lbl">Done</div></div>
+    <div class="stat-box"><div class="val" id="wont-count" style="color:var(--text-muted)">0</div><div class="lbl">Won't Fix</div></div>
+    <div class="stat-box"><div class="val" id="open-count" style="color:var(--yellow)">0</div><div class="lbl">Open</div></div>
+  </div>
+</div>
+
+<div class="controls-wrap">
+  <div class="controls-row">
+    <input type="text" id="search-input" placeholder="🔍  Пошук по тексту…" oninput="filterItems()">
+    <div class="fsep"></div>
+    <span class="fl">Статус</span>
+    <button class="fbtn active" data-f="all"  onclick="setFilter('all',this)">Всі</button>
+    <button class="fbtn" data-f="open" onclick="setFilter('open',this)">Open</button>
+    <button class="fbtn" data-f="done" onclick="setFilter('done',this)">Done</button>
+    <button class="fbtn" data-f="wont" onclick="setFilter('wont',this)">Won't Fix</button>
+    <button class="reset-btn" onclick="resetAll()">↺ Скинути прогрес</button>
+  </div>
+  <div class="controls-row">
+    <span class="fl">Категорія</span>
+    <button class="fbtn" data-f="arch" onclick="setFilter('arch',this)" style="color:#7c3aed;border-color:#7c3aed44">ARCH</button>
+    <button class="fbtn" data-f="sec"  onclick="setFilter('sec',this)"  style="color:#ef4444;border-color:#ef444444">SEC</button>
+    <button class="fbtn" data-f="ux"   onclick="setFilter('ux',this)"   style="color:#0ea5e9;border-color:#0ea5e944">UX</button>
+    <button class="fbtn" data-f="api"  onclick="setFilter('api',this)"  style="color:#a855f7;border-color:#a855f744">API</button>
+    <div class="fsep"></div>
+    <span class="fl">Пріоритет</span>
+    <button class="fbtn" data-f="critical" onclick="setFilter('critical',this)" style="color:#dc2626;border-color:#dc262644">🔴 Critical</button>
+    <button class="fbtn" data-f="high"     onclick="setFilter('high',this)"     style="color:#f97316;border-color:#f9731644">🟠 High</button>
+    <button class="fbtn" data-f="medium"   onclick="setFilter('medium',this)"   style="color:#f59e0b;border-color:#f59e0b44">🟡 Medium</button>
+    <button class="fbtn" data-f="low"      onclick="setFilter('low',this)"      style="color:#22c55e;border-color:#22c55e44">🟢 Low</button>
+  </div>
+</div>
+
+<div id="improvements-root"></div>
+
+<script>
+// Fields per item:
+//   cat    : 'arch'|'sec'|'ux'|'perf'|'api'
+//   p      : 'critical'|'high'|'medium'|'low'
+//   effort : 'low'|'medium'|'high'
+//   title  : short title
+//   desc   : HTML description
+//   code   : optional code block HTML (pre-formatted)
+//   suggest: optional suggestion HTML
+
+const PRIO_LABELS   = {critical:'🔴 Critical', high:'🟠 High', medium:'🟡 Medium', low:'🟢 Low'};
+const EFFORT_LABELS = {low:'⚡ Effort: Low', medium:'⏱ Effort: Medium', high:'🔧 Effort: High'};
+const CAT_LABELS    = {arch:'ARCH', sec:'SEC', ux:'UX', perf:'PERF', api:'API'};
+
+const data = [
+  // ─────────────────────────────────────────────────
+  { id:'s1', icon:'🗂', title:'1. Архітектура API', items:[
+
+    {
+      cat:'arch', p:'high', effort:'medium',
+      title:'Task-ендпоінти повертають 404 при відсутності User у базі',
+      desc:`Поточна реалізація всіх ендпоінтів задач (<code>GET /api/tasks</code>, <code>POST /api/tasks</code>, <code>GET /api/tasks/:taskId</code>, <code>PUT /api/tasks/:taskId</code>, <code>DELETE /api/tasks/:taskId</code>) передбачає <code>404 User not found in database</code> як окремий код відповіді. Це нетиповий патерн: якщо сесія валідна (JWT підписаний і не протермінований), відповідний <code>userId</code> <em>гарантовано</em> існував на момент видачі токена. Повернення <code>404</code> замість <code>401</code> або <code>500</code> у цьому випадку змішує поняття <em>ресурс не знайдено</em> і <em>стан автентифікації некоректний</em>, що ускладнює обробку помилок на клієнті та суперечить принципам REST.`,
+      code:`<span class="cmt"># Однотипна проблема на всіх task-ендпоінтах (OpenAPI spec):</span><span class="key">GET</span>    /api/tasks<span class="key">POST</span>   /api/tasks<span class="key">GET</span>    /api/tasks/:taskId<span class="key">PUT</span>    /api/tasks/:taskId<span class="key">DELETE</span> /api/tasks/:taskId  responses:    <span class="ok">'2xx'</span>: OK    <span class="err">'401'</span>: Unauthorized    <span class="err">'404'</span>: <span class="str">User not found in database</span>  <span class="cmt">← нетиповий патерн на кожному</span>    <span class="err">'500'</span>: Internal Server Error`,
+      suggest:`Якщо <code>userId</code> з валідного JWT відсутній у <code>db.json</code> — це свідчить або про видалення акаунту, або про пошкодженість даних. Рекомендовані коди відповіді:<br><br>• <code>401 Unauthorized</code> + інвалідація сесії — якщо бізнес-логіка передбачає можливість видалення акаунту.<br>• <code>500 Internal Server Error</code> — якщо видалення акаунту не передбачене і це інваріант системи.<br><br>Аналогічна проблема присутня в <code>POST /api/tasks</code>, <code>GET /api/tasks/:taskId</code>, <code>PUT /api/tasks/:taskId</code>, <code>DELETE /api/tasks/:taskId</code> — усі ендпоінти задач мають однотипний <code>404 User not found</code>. Рекомендується уніфікувати обробку в middleware-шарі.`
+    },
+
+    {
+      cat:'arch', p:'medium', effort:'low',
+      title:'PUT /api/tasks/:taskId не підтримує PATCH-семантику належним чином',
+      desc:`Ендпоінт <code>PUT /api/tasks/:taskId</code> приймає часткові тіла (наприклад, лише <code>{"status":"Done"}</code> при drag-and-drop) і обробляє їх як повне оновлення. Це суперечить семантиці HTTP: <code>PUT</code> означає <em>повну заміну ресурсу</em>, тоді як часткове оновлення — зона відповідальності <code>PATCH</code>. Поточна реалізація де-факто поводиться як <code>PATCH</code>, але декларує себе як <code>PUT</code>.`,
+      code:`<span class="cmt"># Семантична невідповідність:</span><span class="key">PUT</span> /api/tasks/:taskId  body: <span class="str">{"status": "Done"}</span>    <span class="cmt">← частковий update (PATCH-семантика)</span>  body: <span class="str">{"title":"...", "description":"...", "priority":"High", "status":"Done"}</span>                                  <span class="cmt">← повний update (PUT-семантика)</span><span class="cmt"># Ідіоматичне REST-рішення:</span><span class="key">PUT</span>   /api/tasks/:taskId  <span class="cmt">← повна заміна</span><span class="key">PATCH</span> /api/tasks/:taskId  <span class="cmt">← часткове оновлення (drag-and-drop)</span>`,
+      suggest:`Для проекту-тренажеру це прийнятний компроміс. У production-контексті — розділити на <code>PUT</code> (форма редагування, повне тіло) та <code>PATCH</code> (drag-and-drop, тільки <code>{"status":"..."}</code>).`
+    },
+
+    {
+      cat:'api', p:'low', effort:'low',
+      title:'Відсутній endpoint для видалення акаунту користувача',
+      desc:`API не надає можливості видалити власний акаунт. Для навчального проекту це некритично, проте у production-системі відсутність <code>DELETE /api/users/me</code> порушує вимоги GDPR. Також це ускладнює cleanup тестових даних.`
+    },
+  ]},
+
+  // ─────────────────────────────────────────────────
+  { id:'s2', icon:'🔒', title:'2. Безпека та Сесії', items:[
+
+    {
+      cat:'sec', p:'high', effort:'low',
+      title:'Час життя сесії — 1 місяць: надмірно для production',
+      desc:`Поточна конфігурація NextAuth встановлює час дії JWT-сесії на <strong>30 днів</strong>. Для сайту-тренажеру це зручно (не треба щоразу логінитись), проте у production-контексті тривала сесія суттєво розширює вікно атаки: викрадений cookie залишається валідним місяць.`
+    },
+  ]},
+
+  // ─────────────────────────────────────────────────
+  { id:'s3', icon:'🖥', title:'3. UX та Інтерфейс', items:[
+
+    {
+      cat:'ux', p:'medium', effort:'low',
+      title:'Відсутня кнопка закриття на формах логіну та реєстрації',
+      desc:`Форми входу та реєстрації не мають явної кнопки закриття (✕). Користувач не має очевидного способу скасувати дію. З точки зору accessibility модальний діалог без можливості закриття через <code>Escape</code> - проблема`,
+      suggest:`Додати кнопку закриття (✕) у правий верхній кут форми з атрибутом <code>aria-label="Закрити"</code>. Також підтримати закриття через:<br>• клік на backdrop (напівпрозорий оверлей поза формою)<br>• натискання клавіші <code>Escape</code><br><br>`
+    }
+  ]},
+
+];
+
+// ── Runtime ──────────────────────────────────────────────────────
+let state = {};
+let currentFilter = 'all';
+
+function buildList() {
+  const root = document.getElementById('improvements-root');
+  root.innerHTML = '';
+  let globalIdx = 1;
+
+  data.forEach(section => {
+    const div = document.createElement('div');
+    div.className = 'section';
+    div.id = section.id;
+
+    const total = section.items.length;
+    const hdr = document.createElement('div');
+    hdr.className = 'section-header';
+    hdr.innerHTML = `
+      <span class="section-icon">${section.icon}</span>
+      <span class="section-title">${section.title}</span>
+      <span class="section-badge" id="badge-${section.id}">0/${total}</span>
+      <span class="chevron">▼</span>`;
+    hdr.onclick = () => div.classList.toggle('collapsed');
+
+    const prog = document.createElement('div');
+    prog.className = 'section-progress';
+    prog.innerHTML = `<div class="section-progress-bar" id="prog-${section.id}" style="width:0%"></div>`;
+
+    const body = document.createElement('div');
+    body.className = 'section-body';
+
+    section.items.forEach((item, i) => {
+      const key = `${section.id}_${i}`;
+      if (!state[key]) state[key] = { status: 'open', note: '' };
+
+      const row = document.createElement('div');
+      row.className = 'imp-item';
+      row.id = `item-${key}`;
+      row.dataset.status = state[key].status;
+      row.dataset.cat  = item.cat;
+      row.dataset.prio = item.p;
+
+      if (state[key].status === 'done') row.classList.add('status-done');
+      if (state[key].status === 'wont') row.classList.add('status-wont');
+      if (state[key].note) row.classList.add('has-note');
+
+      const codeBlock = item.code
+        ? `<div class="code-block">${item.code}</div>` : '';
+      const suggestBox = item.suggest
+        ? `<div class="suggestion-box"><span class="sug-label">💡 Рекомендація</span>${item.suggest}</div>` : '';
+
+      row.innerHTML = `
+        <span class="imp-num">#${String(globalIdx).padStart(3,'0')}</span>
+        <div class="imp-content">
+          <div class="imp-title">
+            <span class="cat-tag cat-${item.cat}">${CAT_LABELS[item.cat]}</span>${item.title}
+          </div>
+          <div class="imp-desc">${item.desc}</div>
+          ${codeBlock}
+          ${suggestBox}
+          <div class="badge-row">
+            <span class="bdg bdg-${item.p}">${PRIO_LABELS[item.p]}</span>
+            <span class="bdg bdg-effort-${item.effort}">${EFFORT_LABELS[item.effort]}</span>
+          </div>
+          <textarea class="note-input" placeholder="Нотатка…" data-key="${key}">${state[key].note}</textarea>
+        </div>
+        <div class="imp-actions">
+          <button class="status-btn btn-done ${state[key].status==='done'?'active':''}" title="Done" onclick="setStatus('${key}','done',this)">✓</button>
+          <button class="status-btn btn-wont ${state[key].status==='wont'?'active':''}" title="Won't Fix" onclick="setStatus('${key}','wont',this)">—</button>
+          <button class="status-btn" title="Нотатка" onclick="toggleNote('${key}')">📝</button>
+        </div>`;
+
+      row.querySelector('.note-input').addEventListener('input', e => {
+        state[key].note = e.target.value;
+        saveState();
+      });
+      body.appendChild(row);
+      globalIdx++;
+    });
+
+    div.appendChild(hdr);
+    div.appendChild(prog);
+    div.appendChild(body);
+    root.appendChild(div);
+  });
+
+  updateStats();
+  applyFilter(currentFilter);
+}
+
+function setStatus(key, status, btn) {
+  const row = document.getElementById(`item-${key}`);
+  if (state[key].status === status) {
+    state[key].status = 'open';
+    row.classList.remove('status-done','status-wont');
+    row.dataset.status = 'open';
+  } else {
+    state[key].status = status;
+    row.classList.toggle('status-done', status==='done');
+    row.classList.toggle('status-wont', status==='wont');
+    row.dataset.status = status;
+  }
+  row.querySelectorAll('.status-btn').forEach(b => b.classList.remove('active'));
+  if (state[key].status !== 'open') btn.classList.add('active');
+  saveState();
+  updateStats();
+}
+
+function toggleNote(key) {
+  const row = document.getElementById(`item-${key}`);
+  row.classList.toggle('has-note');
+  if (row.classList.contains('has-note')) row.querySelector('.note-input').focus();
+}
+
+function updateStats() {
+  let total=0, done=0, wont=0;
+  data.forEach(section => {
+    let sDone=0;
+    section.items.forEach((item,i) => {
+      const key=`${section.id}_${i}`;
+      total++;
+      if (state[key]?.status==='done') { done++; sDone++; }
+      if (state[key]?.status==='wont') wont++;
+    });
+    const pct   = section.items.length ? (sDone/section.items.length*100).toFixed(0) : 0;
+    const bar   = document.getElementById(`prog-${section.id}`);
+    const badge = document.getElementById(`badge-${section.id}`);
+    if (bar)   bar.style.width = pct+'%';
+    if (badge) badge.textContent = `${sDone}/${section.items.length}`;
+  });
+  document.getElementById('total-count').textContent = total;
+  document.getElementById('done-count').textContent  = done;
+  document.getElementById('wont-count').textContent  = wont;
+  document.getElementById('open-count').textContent  = total-done-wont;
+}
+
+function saveState()  { try { localStorage.setItem('kanban_impr_v1', JSON.stringify(state)); } catch(e){} }
+function loadState()  { try { const s=localStorage.getItem('kanban_impr_v1'); if(s) state=JSON.parse(s); } catch(e){} }
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  applyFilter(f);
+}
+
+function applyFilter(f) {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  document.querySelectorAll('.imp-item').forEach(row => {
+    let match = false;
+    if      (f==='all')  match = true;
+    else if (f==='open'||f==='done'||f==='wont') match = row.dataset.status === f;
+    else if (['arch','sec','ux','perf','api'].includes(f)) match = row.dataset.cat === f;
+    else if (['critical','high','medium','low'].includes(f)) match = row.dataset.prio === f;
+    const txt = row.querySelector('.imp-content').textContent.toLowerCase();
+    row.style.display = (match && (!q || txt.includes(q))) ? '' : 'none';
+  });
+}
+
+function filterItems() { applyFilter(currentFilter); }
+
+function resetAll() {
+  if (!confirm('Скинути весь прогрес?')) return;
+  state = {};
+  try { localStorage.removeItem('kanban_impr_v1'); } catch(e) {}
+  buildList();
+}
+
+loadState();
+buildList();
+</script>
+</body>
+</html>
+
